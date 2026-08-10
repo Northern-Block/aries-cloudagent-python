@@ -1371,6 +1371,110 @@ class TestOOBManager(IsolatedAsyncioTestCase, TestConfig):
             mock_oob.emit_event.assert_called_once()
             mock_oob.delete_record.assert_called_once()
 
+    async def test_receive_invitation_handshake_reuse_failed_with_attachment(self):
+        """A stale connection must not block a fresh handshake when an
+        attachment is also present.
+
+        Regression test: the HandshakeReuse round trip that detects a
+        connection the peer no longer recognizes used to be skipped entirely
+        whenever the invitation carried an attachment, so a dead connection
+        was trusted blindly instead of falling back to a new handshake.
+        """
+        self.profile.context.update_settings({"public_invites": True})
+
+        test_exist_conn = ConnRecord(
+            connection_id="stale-connection-id",
+            my_did=TestConfig.test_did,
+            their_did=TestConfig.test_target_did,
+            their_public_did=TestConfig.test_target_did,
+            invitation_msg_id="12345678-0123-4567-1234-567812345678",
+            their_role=ConnRecord.Role.REQUESTER,
+            state=ConnRecord.State.COMPLETED.rfc160,
+        )
+        new_conn = ConnRecord(
+            connection_id="new-connection-id",
+            my_did=TestConfig.test_did,
+            their_did=TestConfig.test_target_did,
+            their_public_did=TestConfig.test_target_did,
+            state=ConnRecord.State.COMPLETED.rfc160,
+        )
+
+        requests_attach: List[AttachDecorator] = [
+            AttachDecorator.deserialize(deepcopy(TestConfig.req_attach_v2))
+        ]
+
+        mock_oob_processor = mock.MagicMock(OobMessageProcessor, autospec=True)
+        mock_oob_processor.handle_message = mock.CoroutineMock()
+        self.profile.context.injector.bind_instance(
+            OobMessageProcessor, mock_oob_processor
+        )
+
+        with (
+            mock.patch.object(
+                test_module.OutOfBandManager,
+                "_handle_handshake_reuse",
+                mock.CoroutineMock(),
+            ) as handle_handshake_reuse,
+            mock.patch.object(
+                test_module.OutOfBandManager,
+                "_perform_handshake",
+                mock.CoroutineMock(),
+            ) as perform_handshake,
+            mock.patch.object(
+                ConnRecord,
+                "find_existing_connection",
+                mock.CoroutineMock(return_value=test_exist_conn),
+            ),
+            mock.patch.object(
+                ConnRecord,
+                "retrieve_by_id",
+                mock.CoroutineMock(return_value=new_conn),
+            ),
+        ):
+            oob_invitation = InvitationMessage(
+                handshake_protocols=[
+                    pfx.qualify(HSProto.RFC23.name) for pfx in DIDCommPrefix
+                ],
+                services=[TestConfig.test_target_did],
+                requests_attach=requests_attach,
+            )
+
+            perform_handshake.return_value = OobRecord(
+                role=OobRecord.ROLE_RECEIVER,
+                invi_msg_id=oob_invitation._id,
+                invitation=oob_invitation,
+                state=OobRecord.STATE_INITIAL,
+                connection_id=new_conn.connection_id,
+            )
+
+            handle_handshake_reuse.return_value = mock.MagicMock(
+                state=OobRecord.STATE_NOT_ACCEPTED,
+                connection_id=test_exist_conn.connection_id,
+            )
+
+            oob_record = await self.manager.receive_invitation(
+                oob_invitation, use_existing_connection=True
+            )
+
+            # The reuse round trip must run even though an attachment is
+            # present - this is what lets a dead connection be detected
+            # instead of trusted blindly.
+            handle_handshake_reuse.assert_called_once_with(
+                ANY, test_exist_conn, oob_invitation._version
+            )
+            # Reuse was rejected, so a brand new connection must be created.
+            perform_handshake.assert_called_once()
+
+            # The attachment must be processed against the *new* connection,
+            # not the stale one that was originally found.
+            mock_oob_processor.handle_message.assert_called_once_with(
+                self.profile,
+                [attachment.content for attachment in requests_attach],
+                oob_record=oob_record,
+                their_service=None,
+            )
+            assert oob_record.connection_id == new_conn.connection_id
+
     async def test_receive_invitation_services_with_service_did(self):
         self.profile.context.update_settings({"public_invites": True})
 
@@ -1478,11 +1582,23 @@ class TestOOBManager(IsolatedAsyncioTestCase, TestConfig):
             OobMessageProcessor, mock_oob_processor
         )
 
-        with mock.patch.object(
-            ConnRecord,
-            "find_existing_connection",
-            mock.CoroutineMock(),
-        ) as oob_mgr_find_existing_conn:
+        async def mock_handshake_reuse(oob_record, conn_record, version):
+            oob_record.state = OobRecord.STATE_ACCEPTED
+            oob_record.connection_id = conn_record.connection_id
+            return oob_record
+
+        with (
+            mock.patch.object(
+                ConnRecord,
+                "find_existing_connection",
+                mock.CoroutineMock(),
+            ) as oob_mgr_find_existing_conn,
+            mock.patch.object(
+                OutOfBandManager,
+                "_handle_handshake_reuse",
+                mock.CoroutineMock(side_effect=mock_handshake_reuse),
+            ),
+        ):
             oob_mgr_find_existing_conn.return_value = test_exist_conn
             oob_invitation = InvitationMessage(
                 handshake_protocols=[
@@ -1514,6 +1630,11 @@ class TestOOBManager(IsolatedAsyncioTestCase, TestConfig):
                 their_role=ConnRecord.Role.REQUESTER,
             )
 
+            async def mock_handshake_reuse(oob_record, conn_record, version):
+                oob_record.state = OobRecord.STATE_ACCEPTED
+                oob_record.connection_id = conn_record.connection_id
+                return oob_record
+
             with (
                 mock.patch.object(
                     OutOfBandManager, "_wait_for_conn_rec_active"
@@ -1523,6 +1644,11 @@ class TestOOBManager(IsolatedAsyncioTestCase, TestConfig):
                     "find_existing_connection",
                     mock.CoroutineMock(),
                 ) as oob_mgr_find_existing_conn,
+                mock.patch.object(
+                    OutOfBandManager,
+                    "_handle_handshake_reuse",
+                    mock.CoroutineMock(side_effect=mock_handshake_reuse),
+                ),
             ):
                 oob_mgr_find_existing_conn.return_value = test_exist_conn
                 mock_wait_for_conn_rec_active.return_value = None

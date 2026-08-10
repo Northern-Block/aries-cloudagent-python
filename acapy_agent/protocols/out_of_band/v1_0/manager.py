@@ -732,8 +732,12 @@ class OutOfBandManager(BaseConnectionManager):
             connection_id=conn_rec.connection_id if conn_rec else None,
         )
 
-        # Try to reuse the connection. If not accepted sets the conn_rec to None
-        if conn_rec and not invitation.requests_attach:
+        # Try to reuse the connection. If not accepted sets the conn_rec to None.
+        # This must run even when the invitation carries an attachment, otherwise a
+        # stale connection (e.g. one the peer has since deleted) is trusted blindly
+        # instead of being verified live via the HandshakeReuse round trip.
+        reused_connection = False
+        if conn_rec:
             oob_record = await self._handle_handshake_reuse(
                 oob_record, conn_rec, invitation._version
             )
@@ -743,7 +747,12 @@ class OutOfBandManager(BaseConnectionManager):
             )
 
             if oob_record.state == OobRecord.STATE_ACCEPTED:
-                return oob_record
+                if not invitation.requests_attach:
+                    return oob_record
+                # Attachment still needs to be processed against the reused
+                # connection; the oob_record was already finalized (and its
+                # storage record deleted) by receive_reuse_accepted_message.
+                reused_connection = True
             else:
                 # Set connection record to None if not accepted
                 # Will make new connection
@@ -770,13 +779,15 @@ class OutOfBandManager(BaseConnectionManager):
 
         # If a connection record is associated with the oob record we can remove it now as
         # we can leverage the connection for all exchanges. Otherwise we need to keep it
-        # around for the connectionless exchange
-        if conn_rec:
+        # around for the connectionless exchange. A reused connection was already
+        # finalized (and its oob_record storage row deleted) by
+        # receive_reuse_accepted_message, so there is nothing left to persist here.
+        if conn_rec and not reused_connection:
             oob_record.state = OobRecord.STATE_DONE
             async with self.profile.session() as session:
                 await oob_record.emit_event(session)
                 await oob_record.delete_record(session)
-        else:
+        elif not conn_rec:
             oob_record.state = OobRecord.STATE_PREPARE_RESPONSE
             async with self.profile.session() as session:
                 await oob_record.save(session)
