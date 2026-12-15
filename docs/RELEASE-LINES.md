@@ -25,7 +25,7 @@ Design: `devops-guardrails` `reports/eapi/implementation-design/ACAPY-build-and-
 
 - Checks that the line's upstream commit is an ancestor of the merged commit; stops if not.
 - **Tags:** `<upstream-version>-nb.<N>` and the full commit ID. `N` is the number of first-parent commits since the upstream commit (needs the full history: `fetch-depth: 0`). A rebase merge of several commits raises `N` by more than 1; numbers can be skipped, never reused.
-- **Build once** with upstream's `docker/Dockerfile` and its build arguments (`python_version` from that release's `publish.yml`, `acapy_version` = the release), the **standard** variant (no BBS) for **linux/amd64** (all EAPI servers are x86_64). The EAPI team (Vivek) confirms that no agent uses BBS; the answer is recorded in each line's `NB-PATCHES.md`.
+- **Build once** with upstream's `docker/Dockerfile` and its build arguments (`python_version` from that release's `publish.yml`, `acapy_version` = the release), the **standard** variant (no BBS) for **linux/amd64** (all EAPI servers are x86_64). Confirmed: no agent uses BBS (Subhasis, 2026-12-15); recorded in each line's `NB-PATCHES.md`.
 - **Scan the built image** with Trivy, blocking on HIGH and CRITICAL. Exceptions are in `.trivyignore.yaml`, each with a `statement` (why) and `expired_at`; an expired exception fails the build again.
 - **SBOM** (CycloneDX) kept with the run as an artifact for 90 days. Keeping it in ECR next to the image is a later item.
 - **Labels:** commit, source, created, version, the build run's link, the upstream release.

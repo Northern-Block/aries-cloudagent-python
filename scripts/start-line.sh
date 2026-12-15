@@ -54,7 +54,7 @@ sed -i.bak \
 EXC=""; [ -n "$EXCEPTION_END" ] && EXC=" · **Exception line**: owner $EXCEPTION_OWNER, ends $EXCEPTION_END (the build refuses to run after that date; reason in the Start release line issue)"
 CHK_FILE="$WORK/checklist"; printf '%s\n' "$CHECKLIST" > "$CHK_FILE"
 awk -v line="$LINE" -v up="$UPSTREAM" -v tag="$TAG" -v commit="$COMMIT" -v date="$(date -u +%Y-%m-%d)" \
-    -v prev="${PREV:-none}" -v exc="$EXC" -v bbs="pending (Vivek)" -v chk="$CHK_FILE" '
+    -v prev="${PREV:-none}" -v exc="$EXC" -v bbs="confirmed: no agent uses BBS (Subhasis, 2026-12-15)" -v chk="$CHK_FILE" '
   /@@CHECKLIST@@/ { while ((getline l < chk) > 0) print l; next }
   { gsub(/@@LINE@@/, line); gsub(/@@UPSTREAM_REPOSITORY@@/, up); gsub(/@@UPSTREAM_TAG@@/, tag)
     gsub(/@@UPSTREAM_COMMIT@@/, commit); gsub(/@@DATE@@/, date); gsub(/@@PREVIOUS_LINE@@/, prev)
