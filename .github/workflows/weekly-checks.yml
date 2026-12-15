@@ -1,0 +1,45 @@
+# Weekly checks for the ACA-Py fork (AWS-196). Report only, as issues in this repository: nothing is synced,
+# turned on or turned off automatically. Runs from nb-tools (the default branch).
+name: Weekly checks
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: weekly-checks
+  cancel-in-progress: false
+
+jobs:
+  upstream:
+    name: upstream-release-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: New upstream releases, security fixes, main behind upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/weekly-upstream-check.sh
+
+  workflows:
+    name: workflow-allowlist-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflow files per branch against docs/allowed-workflows.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/workflow-allowlist-check.sh
