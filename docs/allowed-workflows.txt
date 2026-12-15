@@ -1,0 +1,28 @@
+# Workflow files allowed on each kind of branch (AWS-196). Read by scripts/workflow-allowlist-check.sh, which
+# lists .github/workflows on nb-tools and on every nb/* line (contents API) and reports any other file.
+# Format: <nb-tools|line> <file name>. Why each upstream file can't run, or stays: docs/WORKFLOWS.md.
+
+# nb-tools (default branch): ours only
+nb-tools weekly-checks.yml
+nb-tools start-release-line.yml
+
+# nb/* lines: ours
+line nb-build-push.yml
+line nb-pr-check.yml
+# nb/* lines: upstream's 16 files as released (they can't run, or are wanted: docs/WORKFLOWS.md)
+line bdd-integration-tests.yml
+line bdd-interop-tests.yml
+line codeql.yml
+line format.yml
+line nightly.yml
+line pip-audit.yml
+line pr-tests.yml
+line publish-docs.yml
+line publish.yml
+line pythonpublish.yml
+line scenario-integration-tests.yml
+line scorecard.yml
+line snyk.yml
+line sonar-merge-main.yml
+line sonar-pr.yml
+line tag-recreate-lts.yml

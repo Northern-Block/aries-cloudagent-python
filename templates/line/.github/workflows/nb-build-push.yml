@@ -1,0 +1,38 @@
+# Build, scan and push this line's ACA-Py image on every merge to an nb/* line (AWS-196).
+# Must match the push role's trust in NB Central exactly (nb-devops, nb-central/acapy_registry.tf):
+#   path .github/workflows/nb-build-push.yml, a push to nb/*, no job environment, no reusable workflow
+#   (that would change job_workflow_ref); the composite action is fine.
+# Concurrency is per commit, not per branch: GitHub keeps only one waiting run per group and drops the
+# ones in between, so a per-branch group would leave quickly merged commits without an image. The tag
+# number N is the first-parent count since the upstream commit, so builds finishing out of order still
+# get the right tags.
+name: NB build and push
+
+on:
+  push:
+    branches: ['nb/**']
+
+permissions: {}
+
+concurrency:
+  group: nb-build-push-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-push:
+    name: nb-build-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout (full history, for the tag number)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build, scan, push
+        uses: ./.github/actions/nb-build
+        with:
+          push: 'true'

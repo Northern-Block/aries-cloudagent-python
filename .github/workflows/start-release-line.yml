@@ -1,0 +1,46 @@
+# Start release line (AWS-196): proposes the upstream release for a new nb/<tag> line and prints, in the run
+# summary and an issue, the commands an admin runs to create it and the checklist from the previous line.
+# It creates no branch (only repository admins can create nb/*). Runs from nb-tools (the default branch).
+name: Start release line
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream release tag (empty = the newest release). Released tags only, unless an exception is given.
+        required: false
+        default: ''
+      exception_owner:
+        description: Only for a ref that isn't a release (e.g. upstream's development branch) - who owns the exception
+        required: false
+        default: ''
+      exception_reason:
+        description: Only with an exception - why a non-released ref is needed
+        required: false
+        default: ''
+      exception_end:
+        description: Only with an exception - end date, YYYY-MM-DD
+        required: false
+        default: ''
+
+permissions: {}
+
+jobs:
+  propose:
+    name: start-release-line
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the release and print the steps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXCEPTION_OWNER: ${{ inputs.exception_owner }}
+          EXCEPTION_REASON: ${{ inputs.exception_reason }}
+          EXCEPTION_END: ${{ inputs.exception_end }}
+        run: scripts/start-release-line.sh

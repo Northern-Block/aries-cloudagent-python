@@ -1,0 +1,8 @@
+# Exceptions to the blocking Trivy scan (HIGH and CRITICAL) of this line's image (AWS-196).
+# Each entry needs: id, statement (why it's accepted, who decided) and expired_at (end date, YYYY-MM-DD).
+# An expired entry no longer applies, so the build fails again until it is fixed or renewed by pull request.
+# Example (not active):
+#   - id: CVE-2026-00000
+#     statement: "No fix upstream yet; not reachable in our use (reason). Decided by <name>, <date>."
+#     expired_at: 2027-03-31
+vulnerabilities: []
