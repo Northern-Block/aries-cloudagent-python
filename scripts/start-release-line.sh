@@ -33,6 +33,10 @@ else
     echo "::error::'$TAG' is not a fixed upstream release X.Y.Z (newest: $NEWEST; moving tags like 1.6-lts don't count). A line from anything else needs a named exception: exception_owner, exception_reason and exception_end."
     exit 1
   fi
+  # The owner ends up in .nb/line.env and the build reads it: a GitHub login only, nothing else.
+  if ! [[ "$EXCEPTION_OWNER" =~ ^[A-Za-z0-9-]{1,39}$ ]]; then
+    echo "::error::exception_owner must be a GitHub login (letters, digits, '-'), e.g. nb-vivek-bodar."; exit 1
+  fi
   if ! [[ "$EXCEPTION_END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || [[ "$EXCEPTION_END" < "$(date -u +%Y-%m-%d)" ]]; then
     echo "::error::exception_end must be a date (YYYY-MM-DD), today or later."; exit 1
   fi

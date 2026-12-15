@@ -20,6 +20,7 @@ EXCEPTION_OWNER=""; EXCEPTION_END=""
 if [[ "$LINE" == *-exception-* ]]; then
   EXCEPTION_OWNER="${2:?exception line: give the exception owner and end date (YYYY-MM-DD) from the Start release line issue}"
   EXCEPTION_END="${3:?exception line: give the exception end date (YYYY-MM-DD)}"
+  [[ "$EXCEPTION_OWNER" =~ ^[A-Za-z0-9-]{1,39}$ ]] || { echo "Exception owner must be a GitHub login (letters, digits, '-')." >&2; exit 1; }
   [[ "$EXCEPTION_END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "Exception end must be YYYY-MM-DD." >&2; exit 1; }
   [[ "$EXCEPTION_END" < "$(date -u +%Y-%m-%d)" ]] && { echo "The exception ended on $EXCEPTION_END. Stop." >&2; exit 1; }
 fi
