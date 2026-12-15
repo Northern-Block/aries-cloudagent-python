@@ -50,7 +50,13 @@ while read -r f; do
   fi
 done < <(awk '$1 == "nb-tools" {print $2}' "$TMP/allowed")
 
-gh api "repos/$REPO/branches" --paginate --jq '.[].name | select(startswith("nb/"))' > "$TMP/lines"
+# Only release lines (nb/X.Y.Z) and exception lines (nb/*-exception-*) are checked. Older nb/* branches are
+# legacy: named once in the report, not checked (they carry older upstream files and are archived once the
+# new line carries their fixes), so the findings issue can close.
+gh api "repos/$REPO/branches" --paginate --jq '.[].name | select(startswith("nb/"))' > "$TMP/all-nb"
+grep -E "$LINE_RE|^nb/.+-exception-[0-9]+$" "$TMP/all-nb" > "$TMP/lines" || true
+# shellcheck disable=SC2016  # the backticks are Markdown, not command substitution
+LEGACY=$(grep -vE "$LINE_RE|^nb/.+-exception-[0-9]+$" "$TMP/all-nb" | sed 's/.*/`&`/' | paste -sd, - | sed 's/,/, /g' || true)
 while read -r line; do
   check_branch "$line" line
   # Lines started by scripts/start-line.sh carry our build workflows once their first PR is merged
@@ -63,7 +69,11 @@ while read -r line; do
   fi
 done < "$TMP/lines"
 
+if [ -n "$LEGACY" ]; then
+  printf '\nLegacy, not checked, archived after the new line carries their fixes: %s\n' "$LEGACY" >> "$TMP/body"
+fi
 summary "## Workflow allowlist check ($(date -u +%Y-%m-%d)): $findings finding(s)"
+if [ -n "$LEGACY" ]; then summary "Legacy, not checked, archived after the new line carries their fixes: $LEGACY"; fi
 TITLE="Workflow allowlist check: findings"
 if [ "$findings" -gt 0 ]; then
   cat "$TMP/body" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"

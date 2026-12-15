@@ -39,6 +39,11 @@ runs:
         for v in UPSTREAM_REPOSITORY UPSTREAM_TAG UPSTREAM_COMMIT PYTHON_VERSION; do
           test -n "${!v:-}" || { echo "::error::$v is not set in .nb/line.env"; exit 1; }
         done
+        # An exception line (not an upstream release) builds only until its end date.
+        if [ -n "${EXCEPTION_END:-}" ] && [[ "$(date -u +%Y-%m-%d)" > "$EXCEPTION_END" ]]; then
+          echo "::error::This exception line ended on $EXCEPTION_END (owner ${EXCEPTION_OWNER:-unknown}). It produces no more images: move to a release line, or renew the exception by a reviewed pull request to .nb/line.env."
+          exit 1
+        fi
         if ! git merge-base --is-ancestor "$UPSTREAM_COMMIT" HEAD; then
           echo "::error::Upstream commit $UPSTREAM_COMMIT ($UPSTREAM_TAG) is not an ancestor of HEAD; the line doesn't start at its upstream release. Stop."
           exit 1
@@ -66,7 +71,10 @@ runs:
       run: |
         set -euo pipefail
         RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-        docker buildx build --load --platform linux/amd64 \
+        # --provenance=false --sbom=false: one image manifest, no attestations. Otherwise (containerd image
+        # store) the push becomes an index with child manifests that ECR's "untagged after 1 day" rule could
+        # expire, and the config-digest check below wouldn't be exact. The SBOM is Trivy's artifact.
+        docker buildx build --load --provenance=false --sbom=false --platform linux/amd64 \
           --file docker/Dockerfile \
           --build-arg "python_version=${PYTHON_VERSION}" \
           --build-arg "acapy_version=${UPSTREAM_TAG}" \
@@ -157,13 +165,24 @@ runs:
           docker tag nb-acapy:scan "$REGISTRY/$ECR_REPOSITORY:$t"
           docker push "$REGISTRY/$ECR_REPOSITORY:$t"
         done
-        MANIFEST=$(aws ecr batch-get-image --region "$AWS_REGION" --repository-name "$ECR_REPOSITORY" \
-          --image-ids "imageTag=$VERSION_TAG" --query 'images[0].imageManifest' --output text)
-        DIGEST=$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$ECR_REPOSITORY" \
-          --image-ids "imageTag=$VERSION_TAG" --query 'imageDetails[0].imageDigest' --output text)
+        IMG=$(aws ecr batch-get-image --region "$AWS_REGION" --repository-name "$ECR_REPOSITORY" \
+          --image-ids "imageTag=$VERSION_TAG" --output json)
+        MEDIA_TYPE=$(printf '%s' "$IMG" | jq -r '.images[0].imageManifestMediaType')
+        MANIFEST=$(printf '%s' "$IMG" | jq -r '.images[0].imageManifest')
+        DIGEST=$(printf '%s' "$IMG" | jq -r '.images[0].imageId.imageDigest')
+        case "$MEDIA_TYPE" in
+          application/vnd.oci.image.manifest.v1+json|application/vnd.docker.distribution.manifest.v2+json) ;;
+          *) echo "::error::Pushed $MEDIA_TYPE, not a single image manifest (attestations or an index?). Stop."; exit 1 ;;
+        esac
         CONFIG_DIGEST=$(printf '%s' "$MANIFEST" | jq -r '.config.digest // empty')
-        if [ "$CONFIG_DIGEST" != "$IMAGE_ID" ] && [ "$DIGEST" != "$IMAGE_ID" ]; then
-          echo "::error::Pushed image (config $CONFIG_DIGEST, digest $DIGEST) is not the scanned image $IMAGE_ID. Stop."
+        # Docker's classic image store gives the config digest as image ID; the containerd store gives the
+        # manifest digest. Either way the pushed image must be the scanned one.
+        if [ "$CONFIG_DIGEST" = "$IMAGE_ID" ]; then
+          MATCH="the pushed manifest's config digest"
+        elif [ "$DIGEST" = "$IMAGE_ID" ]; then
+          MATCH="the pushed manifest digest (containerd image store)"
+        else
+          echo "::error::Pushed image (config $CONFIG_DIGEST, manifest $DIGEST) is not the scanned image $IMAGE_ID. Stop."
           exit 1
         fi
         echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
@@ -174,7 +193,8 @@ runs:
           echo "|---|---|"
           echo "| Image | \`$REGISTRY/$ECR_REPOSITORY@$DIGEST\` |"
           echo "| Tags | \`$VERSION_TAG\`, \`$COMMIT_TAG\` |"
-          echo "| Scanned image ID | \`$IMAGE_ID\` (matches the pushed manifest's config digest) |"
+          echo "| Manifest media type | \`$MEDIA_TYPE\` (single image, no index) |"
+          echo "| Scanned image ID | \`$IMAGE_ID\` (matches $MATCH) |"
           echo "| Upstream release | \`$UPSTREAM_TAG\` |"
           echo ""
           echo "To use it, set this digest in EAPI's \`apps/agent/deploy/acapy-image.json\` by pull request (dev first)."

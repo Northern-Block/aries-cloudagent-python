@@ -45,17 +45,9 @@ if gh api "repos/$REPO/branches/$LINE" > /dev/null 2>&1; then
   echo "::error::$LINE already exists."; exit 1
 fi
 
-# Previous line: the newest existing nb/* branch (version order)
-PREV=$(gh api "repos/$REPO/branches" --paginate --jq '.[].name | select(startswith("nb/"))' | sort -V | tail -1)
-CHECKLIST="(no previous line)"
-if [ -n "$PREV" ]; then
-  if PATCHES=$(gh api "repos/$REPO/contents/NB-PATCHES.md?ref=$PREV" -H "Accept: application/vnd.github.raw" 2>/dev/null); then
-    CHECKLIST=$(printf '%s\n' "$PATCHES" | awk -F'|' '/^\|/ && !/^\|[- ]*\|/ && !/Our PR/ && !/NB only \(pipeline\)/ { gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $3); gsub(/^ +| +$/, "", $4); printf "- [ ] %s (upstream %s, was: %s)\n", $2, $3, $4 }')
-    [ -z "$CHECKLIST" ] && CHECKLIST="(no fixes listed on $PREV)"
-  else
-    CHECKLIST="($PREV has no NB-PATCHES.md: list its NB commits with \`git log --first-parent <its upstream commit>..origin/$PREV\` and carry or drop each)"
-  fi
-fi
+# Previous line: the newest nb/X.Y.Z, same X.Y series first; for the first line, the legacy branches
+PREV=$(previous_line "$LINE")
+CHECKLIST=$(carry_checklist "$LINE")
 
 TMP=$(mktemp -d)
 {
@@ -81,7 +73,7 @@ TMP=$(mktemp -d)
   echo "git push origin $COMMIT:refs/heads/$LINE"
   echo '```'
   echo ""
-  echo "\`git rev-parse\` must print \`$COMMIT\`; if not, stop. The push creates the branch at exactly that commit; it adds no commits."
+  echo "\`git rev-parse\` must print \`$COMMIT\`; if not, stop. The push creates the branch at exactly that commit and adds no commits to its history, but it uploads upstream's objects that the fork doesn't hold yet (the whole release's history), so it can take a while."
   echo ""
   echo "**If GitHub refuses the creation** because of the pull-request rule on nb/* (protect-nb-lines has no bypass), nothing is created. Then: a one-line nb-devops PR adds \`exclude = [\"refs/heads/$LINE\"]\` to protect-nb-lines and is applied; the admin repeats the push; the next nb-devops PR removes the exclusion and is applied before step 2 (nb-devops #191)."
   echo ""
@@ -90,12 +82,16 @@ TMP=$(mktemp -d)
   echo '```bash'
   echo "git clone --branch nb-tools https://github.com/$REPO.git nb-tools"
   echo "cd nb-tools"
-  echo "scripts/start-line.sh $LINE"
+  if [ -n "$EXCEPTION" ]; then
+    echo "scripts/start-line.sh $LINE \"$EXCEPTION_OWNER\" $EXCEPTION_END"
+  else
+    echo "scripts/start-line.sh $LINE"
+  fi
   echo '```'
   echo ""
   echo "It adds \`nb-build-push.yml\`, \`nb-pr-check.yml\`, \`.github/actions/nb-build\`, \`NB-PATCHES.md\`, \`.trivyignore.yaml\` and \`.nb/line.env\` by pull request (1 approval, \`tests\` and \`PostgreSQL Integration Tests\` must pass)."
   echo ""
-  echo "### 3. Carry our fixes from $PREV"
+  echo "### 3. Carry our fixes from ${PREV:-the legacy branches}"
   echo ""
   echo "One pull request per fix into \`$LINE\`, each with its row in NB-PATCHES.md:"
   echo ""

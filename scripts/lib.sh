@@ -83,3 +83,65 @@ resolve_commit() {
   if [ "$typ" = "tag" ]; then sha=$(gh api "repos/$1/git/tags/$sha" --jq .object.sha); fi
   printf '%s\n' "$sha"
 }
+
+# Legacy sources for the FIRST release line (review, 15 Dec): before nb/X.Y.Z lines existed, our fixes lived
+# here. Each entry: <branch in this fork> <upstream branch it was based on> <note>.
+LEGACY_SOURCES=(
+  "nb/1.6-lts 1.6.lts what staging and Cornerstone production run"
+  "nb/main-sync main newer work"
+  "fix/dif-pe-ed25519-2020-and-vcdm2-presentation-context main the branch named for the next build"
+)
+LINE_RE='^nb/[0-9]+\.[0-9]+\.[0-9]+$'
+export LINE_RE
+
+# previous_line TARGET_LINE: the line to carry fixes from: the newest nb/X.Y.Z other than the target,
+# preferring the target's X.Y series (a 1.6.4 line carries from 1.6.3, not from 1.8.0). Empty if none.
+previous_line() {
+  local target="$1" ver series lines same
+  ver="${target#nb/}"; ver="${ver%%-exception-*}"
+  lines=$(gh api "repos/$REPO/branches" --paginate --jq '.[].name' | grep -E "$LINE_RE" | grep -vxF "$target" | sort -V || true)
+  [ -z "$lines" ] && return 0
+  if [[ "$ver" =~ ^([0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
+    series="${BASH_REMATCH[1]}"
+    same=$(printf '%s\n' "$lines" | grep -F "nb/$series." | tail -1 || true)
+    if [ -n "$same" ]; then printf '%s\n' "$same"; return 0; fi
+  fi
+  printf '%s\n' "$lines" | tail -1
+}
+
+# carry_checklist TARGET_LINE: Markdown checklist of the fixes to carry onto the target line: the rows of the
+# previous line's NB-PATCHES.md, or, for the first line, the NB commits of the legacy sources (commits on
+# each branch that its upstream base doesn't have, merge commits left out).
+carry_checklist() {
+  local prev patches entry branch base note out
+  prev=$(previous_line "$1")
+  if [ -n "$prev" ]; then
+    echo "From \`$prev\` (its NB-PATCHES.md):"
+    echo ""
+    if patches=$(gh api "repos/$REPO/contents/NB-PATCHES.md?ref=$prev" -H "Accept: application/vnd.github.raw" 2>/dev/null); then
+      out=$(printf '%s\n' "$patches" | awk -F'|' '/^\|/ && !/^\|[- ]*\|/ && !/Our PR/ && !/NB only \(pipeline\)/ { gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $3); gsub(/^ +| +$/, "", $4); printf "- [ ] %s (upstream %s, was: %s)\n", $2, $3, $4 }')
+      printf '%s\n' "${out:-(no fixes listed)}"
+    else
+      echo "- [ ] \`$prev\` has no NB-PATCHES.md: list its NB commits and carry or drop each."
+    fi
+    return 0
+  fi
+  echo "First release line: the NB commits of the legacy branches (each against the upstream branch it was based on). Carry each by pull request, or mark it dropped if upstream has it."
+  for entry in "${LEGACY_SOURCES[@]}"; do
+    read -r branch base note <<< "$entry"
+    echo ""
+    echo "**\`$branch\`** ($note; against upstream \`$base\`):"
+    echo ""
+    # shellcheck disable=SC2016  # the backticks and \( ) are jq string syntax, not shell
+    if out=$(gh api "repos/$UPSTREAM/compare/$base...${REPO%%/*}:${REPO#*/}:$branch" \
+        --jq '.commits[] | select(.parents | length == 1) | "- [ ] `\(.sha[0:7])` \(.commit.message | split("\n")[0])"' 2>/dev/null); then
+      if [ -z "$out" ]; then
+        echo "- (no commits that upstream \`$base\` lacks: its content is already upstream)"
+      else
+        printf '%s\n' "$out"
+      fi
+    else
+      echo "- [ ] couldn't compare \`$branch\` with upstream \`$base\`: list its NB commits by hand."
+    fi
+  done
+}
