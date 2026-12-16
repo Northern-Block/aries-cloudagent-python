@@ -69,5 +69,5 @@ git commit --quiet -m "$LINE: build pipeline and NB-PATCHES.md (AWS-196)"
 git push --quiet -u origin "$SETUP"
 gh pr create -R "$REPO" --base "$LINE" --head "$SETUP" \
   --title "$LINE: build pipeline and NB-PATCHES.md (AWS-196)" \
-  --body "First pull request of \`$LINE\` (from \`$UPSTREAM\` \`$TAG\`, commit \`$COMMIT\`): adds the build and push workflow, the pull-request build check, NB-PATCHES.md, .trivyignore.yaml and .nb/line.env from nb-tools templates/line. Needs 1 approval and passing \`tests\` and \`PostgreSQL Integration Tests\`. After it merges, the first image is built and pushed to ECR eapi/acapy."
+  --body "First pull request of \`$LINE\` (from \`$UPSTREAM\` \`$TAG\`, commit \`$COMMIT\`): adds the build and push workflow, the pull-request build check, NB-PATCHES.md, .trivyignore.yaml and .nb/line.env from nb-tools templates/line. Needs the review (0 approvals required; Subhasis merges after it) and passing \`tests\` and \`PostgreSQL Integration Tests\`. After it merges, the first image is built and pushed to ECR eapi/acapy."
 echo "Opened. Working copy: $WORK/line"
