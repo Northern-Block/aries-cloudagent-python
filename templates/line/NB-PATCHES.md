@@ -1,6 +1,6 @@
 # NB-PATCHES: fixes carried on @@LINE@@
 
-**Upstream:** `@@UPSTREAM_REPOSITORY@@` release `@@UPSTREAM_TAG@@` (commit `@@UPSTREAM_COMMIT@@`) · **Line created:** @@DATE@@ · **Image variant:** standard (no BBS), linux/amd64 (AWS-196 decision d; EAPI team to confirm that no agent uses BBS: @@BBS_CONFIRMATION@@)@@EXCEPTION@@
+**Upstream:** `@@UPSTREAM_REPOSITORY@@` release `@@UPSTREAM_TAG@@` (commit `@@UPSTREAM_COMMIT@@`) · **Line created:** @@DATE@@ · **Image variant:** standard (no BBS), linux/amd64 (AWS-196 decision d: @@BBS_CONFIRMATION@@)@@EXCEPTION@@
 
 One row per fix we carry on this line, added in the same pull request as the fix. Every NB commit on the line (after the upstream commit above) belongs to a row. A fix that upstream has merged into a release is dropped from the next line (status "dropped, upstream has it").
 

@@ -46,6 +46,6 @@ We create no GitHub releases in the fork, so `release` workflows don't run eithe
 
 | Date | Who | Change | How |
 |---|---|---|---|
-| (before the first weekly run) | Subhasis | Turn on Issues (the weekly checks and "start release line" report there) | Settings → General → Features → Issues, or `gh api -X PATCH repos/Northern-Block/aries-cloudagent-python -F has_issues=true` |
+| 2026-12-15 | Subhasis | Turn on Issues (the weekly checks and "start release line" report there) | Settings → General → Features → Issues, or `gh api -X PATCH repos/Northern-Block/aries-cloudagent-python -F has_issues=true` |
 
 Each change gets a row here (date, who) by pull request into `nb-tools`. Pages stays off (`has_pages: false`).
