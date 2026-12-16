@@ -1,8 +1,10 @@
-# Exceptions to the blocking Trivy scan (HIGH and CRITICAL) of this line's image (AWS-196).
-# Each entry needs: id, statement (why it's accepted, who decided) and expired_at (end date, YYYY-MM-DD).
+# Exceptions to the blocking Trivy scan of this line's image (AWS-196). The scan blocks only on HIGH and
+# CRITICAL findings that have a fix (--ignore-unfixed; decision Subhasis, 16 Dec); findings without a fix are
+# reported in the run summary and need no entry here. So entries are for fixable findings only.
+# Each entry needs: id, statement (why it's accepted, who decided, when) and expired_at (end date, YYYY-MM-DD).
 # An expired entry no longer applies, so the build fails again until it is fixed or renewed by pull request.
 # Example (not active):
 #   - id: CVE-2026-00000
-#     statement: "No fix upstream yet; not reachable in our use (reason). Decided by <name>, <date>."
+#     statement: "Fixed in Debian, not yet in upstream's base image; goes when it is rebuilt (<name>, <date>)."
 #     expired_at: 2027-03-31
 vulnerabilities: []

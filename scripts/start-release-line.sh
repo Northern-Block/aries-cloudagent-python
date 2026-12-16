@@ -93,7 +93,7 @@ TMP=$(mktemp -d)
   fi
   echo '```'
   echo ""
-  echo "It adds \`nb-build-push.yml\`, \`nb-pr-check.yml\`, \`.github/actions/nb-build\`, \`NB-PATCHES.md\`, \`.trivyignore.yaml\` and \`.nb/line.env\` by pull request (1 approval, \`tests\` and \`PostgreSQL Integration Tests\` must pass)."
+  echo "It adds \`nb-build-push.yml\`, \`nb-pr-check.yml\`, \`.github/actions/nb-build\`, \`NB-PATCHES.md\`, \`.trivyignore.yaml\` and \`.nb/line.env\` by pull request (0 approvals, Subhasis merges after the review; \`tests\` and \`PostgreSQL Integration Tests\` must pass)."
   echo ""
   echo "### 3. Carry our fixes from ${PREV:-the legacy branches}"
   echo ""

@@ -104,13 +104,62 @@ runs:
         version: v0.77.0
         cache: true
 
-    - name: Scan the built image (blocking on HIGH and CRITICAL)
+    # Scan rule (decision Subhasis, 16 Dec): block only on HIGH/CRITICAL findings that have a fix. Findings
+    # without a fix (affected, fix deferred, won't fix) are reported in the run summary, not blocking.
+    - name: Report HIGH and CRITICAL findings (non-blocking)
+      shell: bash
+      run: |
+        # Report only: this step never fails the job (no set -e, always exit 0). It runs before the blocking
+        # scan, so the summary is there exactly when that scan fails. A scan or parse problem writes "unknown".
+        set -uo pipefail
+        REPORT="${RUNNER_TEMP}/trivy-report.json"
+        ACCEPTED_OK=1
+        # Same .trivyignore.yaml as the blocking scan, so the counts match what blocks. --show-suppressed
+        # (experimental) lists the accepted findings; without it, only that count is unknown.
+        if ! trivy image --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --show-suppressed \
+          --exit-code 0 --format json --output "$REPORT" nb-acapy:scan; then
+          ACCEPTED_OK=0
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml \
+            --exit-code 0 --format json --output "$REPORT" nb-acapy:scan || rm -f "$REPORT"
+        fi
+        count() {  # count JQ_FILTER: prints a number, or "unknown"
+          local n
+          n=$(jq "$1" "$REPORT" 2>/dev/null) && [[ "$n" =~ ^[0-9]+$ ]] && echo "$n" || echo unknown
+        }
+        FIXABLE=$(count '[.Results[]?.Vulnerabilities[]? | select(.Status == "fixed")] | length')
+        UNFIXED=$(count '[.Results[]?.Vulnerabilities[]? | select(.Status != "fixed")] | length')
+        ACCEPTED=unknown
+        [ "$ACCEPTED_OK" = 1 ] && ACCEPTED=$(count '[.Results[]?.ExperimentalModifiedFindings[]? | select(.Type == "vulnerability")] | length')
+        {
+          echo "### Image scan (Trivy, HIGH and CRITICAL)"
+          echo ""
+          echo "**${FIXABLE} fixable blocking, ${UNFIXED} without a fix, reported only** (${ACCEPTED} accepted in \`.trivyignore.yaml\`)."
+          echo ""
+          echo "| Type | Status | Findings |"
+          echo "|---|---|---|"
+          jq -r '[.Results[]? | .Class as $c | .Vulnerabilities[]? | {c: $c, s: .Status}]
+            | group_by([.c, .s])[] | "| \(.[0].c) | \(.[0].s) | \(length) |"' "$REPORT" 2>/dev/null \
+            || echo "| unknown | unknown | unknown |"
+          echo ""
+          echo "Fixable and not accepted (these block the build; fix them, or accept them in \`.trivyignore.yaml\` with a statement and expired_at):"
+          echo ""
+          echo "| ID | Package | Installed | Fixed in | Severity |"
+          echo "|---|---|---|---|---|"
+          jq -r '.Results[]?.Vulnerabilities[]? | select(.Status == "fixed")
+            | "| \(.VulnerabilityID) | \(.PkgName) | \(.InstalledVersion) | \(.FixedVersion) | \(.Severity) |"' "$REPORT" 2>/dev/null \
+            || echo "| unknown | | | | |"
+        } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        echo "${FIXABLE} fixable blocking, ${UNFIXED} without a fix, reported only (${ACCEPTED} accepted in .trivyignore.yaml)"
+        exit 0
+
+    - name: Scan the built image (blocking on fixable HIGH and CRITICAL)
       shell: bash
       run: |
         set -euo pipefail
-        # .trivyignore.yaml: each exception has a statement (why) and expired_at (end date); an expired
-        # exception no longer applies, so the build fails again without anyone having to remember.
-        trivy image --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml \
+        # --ignore-unfixed: only findings with a fix block. .trivyignore.yaml: each exception has a statement
+        # (why) and expired_at (end date); an expired exception no longer applies, so the build fails again
+        # without anyone having to remember.
+        trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml \
           --exit-code 1 --format table nb-acapy:scan
 
     - name: Secret scan of the source (pull requests)
