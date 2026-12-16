@@ -544,7 +544,11 @@ async def revoke(request: web.BaseRequest):
         raise web.HTTPBadRequest(
             reason="Request must specify notify_version if notify is true"
         )
-    # Detect JSON-LD credential so we skip Indy ledger logic entirely
+    # Detect JSON-LD credential so we skip Indy ledger logic entirely. A cred_ex_id
+    # that isn't a V20CredExRecord (e.g. an Indy-only identifier) is not an error
+    # here; it just means this isn't the JSON-LD path, and is handled below as
+    # before, by the existing revoke_credential_by_cred_ex_id/revoke_credential
+    # error handling.
     is_ld_proof = False
     cred_ex_rec = None
     if cred_ex_id:
@@ -557,10 +561,8 @@ async def revoke(request: web.BaseRequest):
             is_ld_proof = V20CredFormat.Format.LD_PROOF in [
                 V20CredFormat.Format.get(f.format) for f in cred_issue_formats
             ]
-        except StorageNotFoundError as err:
-            raise web.HTTPBadRequest(
-                reason=f"No credential exchange record found for id {cred_ex_id}"
-            ) from err
+        except StorageNotFoundError:
+            cred_ex_rec = None
 
     if is_ld_proof:
         if not connection_id:
