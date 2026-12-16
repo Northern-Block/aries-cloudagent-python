@@ -38,7 +38,7 @@ We create no GitHub releases in the fork, so `release` workflows don't run eithe
 | File | Where | What |
 |---|---|---|
 | `weekly-checks.yml` | `nb-tools` | Weekly: new fixed upstream releases and security fixes; workflow files on `nb-tools` and every line against the list; issues in this repository; report only |
-| `start-release-line.yml` | `nb-tools` | Manual: proposes the upstream release, prints the admin's branch-creation commands and the carry-over checklist |
+| `start-release-line.yml` | `nb-tools` | Manual: proposes the upstream release, prints the branch-creation commands and the carry-over checklist |
 | `nb-build-push.yml` | each `nb/*` line | Merges: build, Trivy, SBOM, push to ECR `eapi/acapy` (OIDC, NB Central) |
 | `nb-pr-check.yml` | each `nb/*` line | Pull requests: build, Trivy, secret scan; no push; job `nb-build-check` |
 

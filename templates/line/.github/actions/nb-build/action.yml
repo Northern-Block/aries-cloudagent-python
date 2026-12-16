@@ -148,6 +148,18 @@ runs:
           jq -r '.Results[]?.Vulnerabilities[]? | select(.Status == "fixed")
             | "| \(.VulnerabilityID) | \(.PkgName) | \(.InstalledVersion) | \(.FixedVersion) | \(.Severity) |"' "$REPORT" 2>/dev/null \
             || echo "| unknown | | | | |"
+          echo ""
+          echo "Accepted in \`.trivyignore.yaml\` (not blocking until their expired_at):"
+          echo ""
+          echo "| ID | Package | Status | Statement |"
+          echo "|---|---|---|---|"
+          if [ "$ACCEPTED_OK" = 1 ]; then
+            jq -r '.Results[]?.ExperimentalModifiedFindings[]? | select(.Type == "vulnerability")
+              | "| \(.Finding.VulnerabilityID) | \(.Finding.PkgName) | \(.Finding.Status) | \(.Statement // "" | gsub("\\|"; "\\|")) |"' \
+              "$REPORT" 2>/dev/null || echo "| unknown | unknown | unknown | unknown |"
+          else
+            echo "| unknown | unknown | unknown | unknown |"
+          fi
         } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
         echo "${FIXABLE} fixable blocking, ${UNFIXED} without a fix, reported only (${ACCEPTED} accepted in .trivyignore.yaml)"
         exit 0
