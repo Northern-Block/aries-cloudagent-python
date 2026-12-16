@@ -1,9 +1,11 @@
 """Presentation request message handler."""
-import json
 import base64
+import json
+
 from acapy_agent.resolver.did_resolver import DIDResolver
 from acapy_agent.wallet.base import BaseWallet
 from acapy_agent.wallet.key_type import ED25519
+
 from .....anoncreds.holder import AnonCredsHolderError
 from .....core.oob_processor import OobMessageProcessor
 from .....indy.holder import IndyHolderError
