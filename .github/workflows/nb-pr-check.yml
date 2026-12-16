@@ -1,0 +1,32 @@
+# Pull-request check for nb/* lines (AWS-196): the same build and Trivy scan as a merge, plus a secret
+# scan of the source; no push, no OIDC, no AWS access. Job name nb-build-check becomes a required check
+# on nb/* (nb-devops, protect-nb-lines) once it has reported on a line.
+name: NB build check
+
+on:
+  pull_request:
+    branches: ['nb/**']
+
+permissions: {}
+
+concurrency:
+  group: nb-pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  nb-build-check:
+    name: nb-build-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (full history, for the tag number)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build and scan (no push)
+        uses: ./.github/actions/nb-build
+        with:
+          push: 'false'
