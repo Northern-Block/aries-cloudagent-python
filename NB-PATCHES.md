@@ -7,6 +7,7 @@ One row per fix we carry on this line, added in the same pull request as the fix
 | Our PR | Upstream PR | Status | Upstream release that contains it | Notes |
 |---|---|---|---|---|
 | (this line's first PR: build workflow, NB-PATCHES.md) | — | NB only (pipeline) | — | `nb-build-push.yml`, `nb-pr-check.yml`, `.github/actions/nb-build`, `.trivyignore.yaml`, `.nb/line.env` |
+| (to do) dependency bumps msgpack, setuptools, urllib3 | — | to carry (open) | — | msgpack 1.1.2 → 1.2.3, setuptools 70.3.0 → 78.1.1, urllib3 2.7.0 → 2.8.0 (pinned by upstream 1.6.3's lock file). Clears the five Python entries in `.trivyignore.yaml` that end 2027-02-15 (Subhasis, 16 Dec) |
 
 Status values: **carried** (our fix, also proposed upstream), **open upstream** (upstream PR open, not released), **dropped, upstream has it** (in the upstream release named), **NB only** (not for upstream).
 
