@@ -18,6 +18,9 @@ vulnerabilities:
   - id: CVE-2026-124851
     statement: "libzstd1, fixed in 1.5.4+dfsg2-5+deb12u1: fixed in Debian, not yet in upstream's base image python:3.13-slim-bookworm; goes when the base image is rebuilt (Subhasis, 16 Dec)"
     expired_at: 2027-01-15
+  - id: CVE-2026-150246
+    statement: "shadow-utils (login, passwd), fixed in 1:4.13.1+dfsg1-0+deb12u1: fixed in Debian, not yet in upstream's base image python:3.13-slim-bookworm; goes when the base image is rebuilt (Subhasis, 16 Dec)"
+    expired_at: 2027-01-15
   # Python packages pinned by upstream 1.6.3's lock file
   - id: CVE-2026-114613
     statement: "msgpack 1.1.2 (fixed in 1.2.3): pinned by upstream 1.6.3's lock file; resolved by a carried dependency bump PR on this line or upstream 1.6.4 (Subhasis, 16 Dec)"
