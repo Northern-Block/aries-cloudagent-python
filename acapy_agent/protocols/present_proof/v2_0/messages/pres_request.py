@@ -41,6 +41,7 @@ class V20PresRequest(AgentMessage):
         Args:
             _id (str, optional): The ID of the presentation request.
             comment (str, optional): An optional comment.
+            verifier_did (str, optional): The verifier's DID, sent to the holder.
             will_confirm (bool, optional): A flag indicating whether the presentation
                 request will be confirmed.
             formats (Sequence[V20PresFormat], optional): A sequence of presentation

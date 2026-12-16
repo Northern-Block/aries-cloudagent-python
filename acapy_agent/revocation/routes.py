@@ -551,9 +551,11 @@ async def revoke(request: web.BaseRequest):
         try:
             async with profile.session() as session:
                 cred_ex_rec = await V20CredExRecord.retrieve_by_id(session, cred_ex_id)
+            cred_issue_formats = (
+                cred_ex_rec.cred_issue.formats if cred_ex_rec.cred_issue else []
+            )
             is_ld_proof = V20CredFormat.Format.LD_PROOF in [
-                V20CredFormat.Format.get(f.format)
-                for f in (cred_ex_rec.cred_issue.formats if cred_ex_rec.cred_issue else [])
+                V20CredFormat.Format.get(f.format) for f in cred_issue_formats
             ]
         except StorageNotFoundError as err:
             raise web.HTTPBadRequest(

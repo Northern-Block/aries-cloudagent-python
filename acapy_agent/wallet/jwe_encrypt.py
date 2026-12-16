@@ -171,6 +171,7 @@ async def jwe_sign(
 
     Returns:
         Dict of {did: compact_jwe_string} — one entry per recipient DID.
+
     """
     if not recipient_dids:
         raise ValueError("At least one recipientDid is required")
@@ -214,6 +215,7 @@ async def jwe_verify(profile: Profile, jwe_compact: str) -> Tuple[dict, str]:
         BadJWSHeaderError: Malformed token or unsupported alg/enc.
         WalletNotFoundError: The kid DID is not in this wallet.
         WalletError: Decryption failure or unsupported wallet backend.
+
     """
     parts = jwe_compact.split(".")
     if len(parts) != 5:
