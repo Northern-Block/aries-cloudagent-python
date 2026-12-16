@@ -305,7 +305,8 @@ class TestPresExchSchemas(TestCase):
                         "type":"string",
                         "format":"date",
                         "minimum":"1999-5-16"
-                        }
+                        },
+                        "optional": false
                     }
                 ],
                 "statuses": {
