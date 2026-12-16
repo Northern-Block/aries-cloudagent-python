@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Open the first pull request of a new release line (AWS-196). Run by a person, from an nb-tools checkout,
-# after an admin has created the line at its upstream commit:
+# after a developer has created the line at its upstream commit:
 #   scripts/start-line.sh nb/<tag>
 #   scripts/start-line.sh nb/<ref>-exception-<date> <exception owner> <exception end YYYY-MM-DD>
 # For an exception line the owner and end date go into .nb/line.env, and the build refuses to run after
@@ -25,11 +25,11 @@ if [[ "$LINE" == *-exception-* ]]; then
   [[ "$EXCEPTION_END" < "$(date -u +%Y-%m-%d)" ]] && { echo "The exception ended on $EXCEPTION_END. Stop." >&2; exit 1; }
 fi
 
-LINE_HEAD=$(gh api "repos/$REPO/branches/$LINE" --jq .commit.sha) || { echo "$LINE doesn't exist yet: an admin creates it first." >&2; exit 1; }
+LINE_HEAD=$(gh api "repos/$REPO/branches/$LINE" --jq .commit.sha) || { echo "$LINE doesn't exist yet: a developer creates it first." >&2; exit 1; }
 if gh api "repos/$UPSTREAM/git/ref/tags/$TAG" > /dev/null 2>&1; then
   COMMIT=$(resolve_commit "$UPSTREAM" "$TAG")
 else
-  COMMIT="$LINE_HEAD"   # exception line from a non-release ref: the line starts where the admin created it
+  COMMIT="$LINE_HEAD"   # exception line from a non-release ref: the line starts where it was created
 fi
 [ "$LINE_HEAD" = "$COMMIT" ] || { echo "$LINE is at $LINE_HEAD, not at the upstream commit $COMMIT: it already has commits. Stop." >&2; exit 1; }
 
@@ -69,5 +69,5 @@ git commit --quiet -m "$LINE: build pipeline and NB-PATCHES.md (AWS-196)"
 git push --quiet -u origin "$SETUP"
 gh pr create -R "$REPO" --base "$LINE" --head "$SETUP" \
   --title "$LINE: build pipeline and NB-PATCHES.md (AWS-196)" \
-  --body "First pull request of \`$LINE\` (from \`$UPSTREAM\` \`$TAG\`, commit \`$COMMIT\`): adds the build and push workflow, the pull-request build check, NB-PATCHES.md, .trivyignore.yaml and .nb/line.env from nb-tools templates/line. Needs the review (0 approvals required; Subhasis merges after it) and passing \`tests\` and \`PostgreSQL Integration Tests\`. After it merges, the first image is built and pushed to ECR eapi/acapy."
+  --body "First pull request of \`$LINE\` (from \`$UPSTREAM\` \`$TAG\`, commit \`$COMMIT\`): adds the build and push workflow, the pull-request build check, NB-PATCHES.md, .trivyignore.yaml and .nb/line.env from nb-tools templates/line. Needs 1 approval from another developer and passing \`tests\` and \`PostgreSQL Integration Tests\`. After it merges, the first image is built and pushed to ECR eapi/acapy."
 echo "Opened. Working copy: $WORK/line"

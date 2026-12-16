@@ -1,6 +1,6 @@
 # Start release line (AWS-196): proposes the upstream release for a new nb/<tag> line and prints, in the run
-# summary and an issue, the commands an admin runs to create it and the checklist from the previous line.
-# It creates no branch (only repository admins can create nb/*). Runs from nb-tools (the default branch).
+# summary and an issue, the commands a developer runs to create it and the checklist from the previous line.
+# It creates no branch (a developer creates nb/<tag>). Runs from nb-tools (the default branch).
 name: Start release line
 
 on:

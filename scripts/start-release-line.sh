@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # "Start release line" (AWS-196), run by the workflow of the same name on nb-tools.
 # Picks the upstream release (the newest by default; only released tags, never a draft or pre-release),
-# resolves its commit, and prints for an admin the commands that create nb/<tag> at exactly that commit,
+# resolves its commit, and prints for a developer the commands that create nb/<tag> at exactly that commit,
 # then opens an issue with those commands and the checklist from the previous line's NB-PATCHES.md.
-# It creates no branch: only repository admins can create nb/* (ruleset restrict-nb-creation).
+# It creates no branch: a developer creates nb/<tag> with the printed commands (decision Subhasis, 16 Dec).
 #
 # Inputs (environment): TAG (empty = newest release), EXCEPTION_OWNER, EXCEPTION_REASON, EXCEPTION_END.
 # A ref that isn't a release (e.g. upstream's development branch) is refused unless all three exception
@@ -61,7 +61,7 @@ TMP=$(mktemp -d)
   head -6 "$REL_FILE" | awk -F'\t' '{ printf "- [%s](%s), %s\n", $1, $3, substr($2, 1, 10) }'
   [ -n "$EXCEPTION" ] && { echo ""; echo "**$EXCEPTION**"; }
   echo ""
-  echo "### 1. An admin creates the branch (only repository admins can create nb/*)"
+  echo "### 1. A developer creates the branch"
   echo ""
   echo "In an empty folder, with your own git login:"
   echo ""
@@ -79,8 +79,6 @@ TMP=$(mktemp -d)
   echo ""
   echo "\`git rev-parse\` must print \`$COMMIT\`; if not, stop. The push creates the branch at exactly that commit and adds no commits to its history, but it uploads upstream's objects that the fork doesn't hold yet (the whole release's history), so it can take a while."
   echo ""
-  echo "**If GitHub refuses the creation** because of the pull-request rule on nb/* (protect-nb-lines has no bypass), nothing is created. Then: a one-line nb-devops PR adds \`exclude = [\"refs/heads/$LINE\"]\` to protect-nb-lines and is applied; the admin repeats the push; the next nb-devops PR removes the exclusion and is applied before step 2 (nb-devops #191)."
-  echo ""
   echo "### 2. A person opens the line's first PR"
   echo ""
   echo '```bash'
@@ -93,7 +91,7 @@ TMP=$(mktemp -d)
   fi
   echo '```'
   echo ""
-  echo "It adds \`nb-build-push.yml\`, \`nb-pr-check.yml\`, \`.github/actions/nb-build\`, \`NB-PATCHES.md\`, \`.trivyignore.yaml\` and \`.nb/line.env\` by pull request (0 approvals, Subhasis merges after the review; \`tests\` and \`PostgreSQL Integration Tests\` must pass)."
+  echo "It adds \`nb-build-push.yml\`, \`nb-pr-check.yml\`, \`.github/actions/nb-build\`, \`NB-PATCHES.md\`, \`.trivyignore.yaml\` and \`.nb/line.env\` by pull request (1 approval from another developer; \`tests\` and \`PostgreSQL Integration Tests\` must pass)."
   echo ""
   echo "### 3. Carry our fixes from ${PREV:-the legacy branches}"
   echo ""

@@ -2,20 +2,22 @@
 
 Design: `devops-guardrails` `reports/eapi/implementation-design/ACAPY-build-and-release.md`. Upstream: `digital-credential-frameworks/acapy` (formerly `openwallet-foundation/acapy`; we never rely on the redirect).
 
+**Developers own this process end to end** (decision Subhasis, 16 Dec): they start lines, review each other's changes (1 approval from another developer), and promote and deploy the images. Accepted risk: whoever creates an `nb/*` branch controls its builds until a reviewer notices, so any writer can put an unreviewed image into `eapi/acapy`; it can't reach a server without a reviewed `acapy-image.json` PR (see "Using an image").
+
 ## Branches
 
 | Branch | What | Protection (nb-devops, `terraform/services/github/aries-cloudagent-python.tf`) |
 |---|---|---|
 | `nb-tools` (default) | Our workflows, templates, scripts, docs. No upstream code | PR required with **0 approvals** (GH-047 interim: Subhasis merges after the review, nb-devops #194), no deletion, no force-push, no bypass |
 | `main` | **Frozen** at `cd6d1ca` (29 Jun 2026); not used by the pipeline. A sync would run upstream's push workflows (docs/WORKFLOWS.md) | `freeze-main`: no pushes, no "Sync fork", no deletion, no force-push, no bypass. To sync again, remove the ruleset by pull request |
-| `nb/<X.Y.Z>` | A release line: upstream's fixed release `X.Y.Z` plus our fixes. Moving `*-lts` releases and upstream's `main` are refused (an exception needs owner, reason and end date) | PR required with **0 approvals since 16 Dec (nb-devops #195)** (GH-047 interim: Subhasis merges after the review), `tests` + `PostgreSQL Integration Tests` required, no deletion, no force-push, no bypass; only admins can create |
+| `nb/<X.Y.Z>` | A release line: upstream's fixed release `X.Y.Z` plus our fixes. Moving `*-lts` releases and upstream's `main` are refused (an exception needs owner, reason and end date) | PR required with **1 approval from another developer** (peer review; the author can't approve; since 16 Dec, nb-devops #196), `tests` + `PostgreSQL Integration Tests` required, no deletion, no force-push, no bypass; any developer can create |
 
 ## Starting a line
 
 1. **Run "Start release line"** (Actions, on `nb-tools`). It proposes the newest upstream release; type another released tag to override. A ref that isn't a release (upstream's development branch) needs an exception: owner, reason and end date. The run summary and an issue show the next steps.
-2. **An admin creates `nb/<tag>`** at exactly the release's commit, with the commands from step 1: fetch upstream's tag into a local clone, check the commit, `git push origin <commit>:refs/heads/nb/<tag>`. The push adds no commits to the line's history, but it uploads upstream's objects the fork doesn't hold yet, so it can take a while. If GitHub refuses it (the pull-request rule on `nb/*`), nothing is created; then nb-devops excludes that one branch name from `protect-nb-lines`, the admin pushes again, and the exclusion is removed before step 3 (nb-devops #191).
+2. **A developer creates `nb/<tag>`** at exactly the release's commit, with the commands from step 1: fetch upstream's tag into a local clone, check the commit, `git push origin <commit>:refs/heads/nb/<tag>`. The push adds no commits to the line's history, but it uploads upstream's objects the fork doesn't hold yet, so it can take a while. The pull-request rule on `nb/*` doesn't block creation: `nb/1.6.3` was created this way on 16 Dec under `protect-nb-lines`, which has no bypass.
 3. **A person runs `scripts/start-line.sh nb/<tag>`** from an `nb-tools` checkout (for an exception line, also the owner and end date: `scripts/start-line.sh nb/<ref>-exception-<date> "<owner>" <YYYY-MM-DD>`). It opens the line's first PR with the build workflows, `NB-PATCHES.md`, `.trivyignore.yaml` and `.nb/line.env`. (A workflow can't do it: `GITHUB_TOKEN` may not add files under `.github/workflows`.) For an exception line, `.nb/line.env` holds the owner and end date, and the build refuses to run after that date.
-4. **Carry our fixes**, one PR each (0 approvals; reviewed before merge), each with its row in `NB-PATCHES.md`. The checklist comes from the **previous line**: the newest `nb/X.Y.Z`, same `X.Y` series first (a `1.6.4` line carries from `1.6.3`, not from `1.8.0`). For the **first line** there is none, so it lists the NB commits of the legacy branches against their upstream base: `nb/1.6-lts` (what staging and Cornerstone production run), `nb/main-sync` (newer work) and `fix/dif-pe-ed25519-2020-and-vcdm2-presentation-context` (the branch named for the next build; on 15 Dec it had no commits that upstream `main` lacks).
+4. **Carry our fixes**, one PR each (1 approval from another developer), each with its row in `NB-PATCHES.md`. The checklist comes from the **previous line**: the newest `nb/X.Y.Z`, same `X.Y` series first (a `1.6.4` line carries from `1.6.3`, not from `1.8.0`). For the **first line** there is none, so it lists the NB commits of the legacy branches against their upstream base: `nb/1.6-lts` (what staging and Cornerstone production run), `nb/main-sync` (newer work) and `fix/dif-pe-ed25519-2020-and-vcdm2-presentation-context` (the branch named for the next build; on 15 Dec it had no commits that upstream `main` lacks).
 
 **Expect the first image build to fail** on HIGH or CRITICAL findings **that have a fix**: packages in upstream's base image that Debian has fixed but the published base image doesn't have yet, and Python packages pinned by upstream's lock file. That's the scan working: the line's first PR (or a follow-up) fixes them or adds `.trivyignore.yaml` entries, each with a `statement` (who decided, when, why) and an `expired_at`, by reviewed pull request. Findings without a fix (affected, fix deferred, won't fix; on `nb/1.6.3` 222 of 236) don't fail the build: they are listed in the run summary.
 
@@ -37,9 +39,13 @@ Design: `devops-guardrails` `reports/eapi/implementation-design/ACAPY-build-and-
 
 Pull requests into `nb/*` run `nb-pr-check.yml` (job `nb-build-check`): the same build and scan, plus a secret scan of the source, with no push and no AWS access.
 
+**Flaky upstream test:** `test_sign_dropped_attribute_exception` (`acapy_agent/messaging/jsonld/tests/test_credential.py`, in the required `tests` check) fetches a remote JSON-LD context, so a network error can fail it (seen on #12, 16 Dec). Re-run the failed job; don't skip the test or remove the check.
+
 ## Using an image
 
 The digest goes into EAPI's `apps/agent/deploy/acapy-image.json` (`orbit-enterpriseapi-internal`) by pull request: dev first, then QA, staging, Cornerstone production. Nobody builds or pushes images by hand.
+
+**The reviewer of an `acapy-image.json` PR checks, by hand:** open the digest's build run (the link is in the "ACA-Py image pushed" run summary) and check that it ran on a merge commit of an approved PR on a release line (`nb/X.Y.Z`). The image's labels are not proof: the branch that builds the image also writes them.
 
 ## Contributing a fix upstream (design step 5)
 
