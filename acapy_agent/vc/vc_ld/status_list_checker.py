@@ -1,10 +1,9 @@
-"""BitstringStatusList / StatusList2021 revocation status checker for JSON-LD credentials."""
+"""BitstringStatusList / StatusList2021 revocation checker for JSON-LD credentials."""
 
 import base64
 import gzip
 import logging
 import zlib
-from typing import Optional, Union
 
 import requests
 
@@ -26,6 +25,7 @@ async def check_credential_status(credential: dict) -> bool:
 
     Raises:
         BitstringStatusListError: if the status list cannot be fetched or decoded.
+
     """
     credential_status = credential.get("credentialStatus")
     if not credential_status:

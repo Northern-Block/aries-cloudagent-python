@@ -148,26 +148,27 @@ class RevocationManager:
             cred_ex_rec: Credential exchange record of the issued credential.
             connection_id: Connection ID to the holder.
             comment: Optional human-readable revocation reason.
-        """
 
+        """
         if V20CredFormat.Format.LD_PROOF not in [
             V20CredFormat.Format.get(f.format)
             for f in (cred_ex_rec.cred_issue.formats if cred_ex_rec.cred_issue else [])
         ]:
             raise RevocationManagerError(
-                f"Credential exchange {cred_ex_rec.cred_ex_id} is not a JSON-LD (ld_proof) credential"
+                f"Credential exchange {cred_ex_rec.cred_ex_id} is not a JSON-LD "
+                "(ld_proof) credential"
             )
 
         status_list_id = (
-            cred_ex_rec.by_format
-            .get("cred_issue", {})
+            cred_ex_rec.by_format.get("cred_issue", {})
             .get("ld_proof", {})
             .get("credentialStatus", {})
             .get("id")
         )
         if not status_list_id:
             raise RevocationManagerError(
-                f"No credentialStatus.id found on credential exchange {cred_ex_rec.cred_ex_id}"
+                "No credentialStatus.id found on credential exchange "
+                f"{cred_ex_rec.cred_ex_id}"
             )
         revoke_msg = RevokeV2(
             revocation_format="ld-proof",

@@ -208,8 +208,9 @@ class JWESignSchema(OpenAPISchema):
         required=True,
         metadata={
             "description": (
-                "One or more holder DIDs. Each DID gets its own independent compact JWE "
-                "token. DIDs do not need to be in the local wallet (resolved via DID resolver)."
+                "One or more holder DIDs. Each DID gets its own independent compact "
+                "JWE token. DIDs do not need to be in the local wallet "
+                "(resolved via DID resolver)."
             ),
             "example": [GENERIC_DID_EXAMPLE],
         },
@@ -225,8 +226,9 @@ class JWESignResponseSchema(OpenAPISchema):
         required=True,
         metadata={
             "description": (
-                "Map of {did: compact_jwe_token}. One compact JWE string per recipient DID. "
-                "Send each holder their own token — only they can decrypt it."
+                "Map of {did: compact_jwe_token}. One compact JWE string per "
+                "recipient DID. Send each holder their own token — "
+                "only they can decrypt it."
             )
         },
     )

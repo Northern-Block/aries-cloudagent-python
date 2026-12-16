@@ -54,6 +54,7 @@ from ....vc.ld_proofs import (
     Ed25519Signature2018,
     Ed25519Signature2020,
 )
+from ....wallet.base import BaseWallet
 from ....wallet.error import WalletNotFoundError
 from ..dif.pres_exch import ClaimFormat, InputDescriptors, SchemaInputDescriptor
 from ..dif.pres_proposal_schema import DIFProofProposalSchema
@@ -67,7 +68,6 @@ from .messages.pres_problem_report import ProblemReportReason
 from .messages.pres_proposal import V20PresProposal
 from .messages.pres_request import V20PresRequest
 from .models.pres_exchange import V20PresExRecord, V20PresExRecordSchema
-from ....wallet.base import BaseWallet
 
 
 class V20PresentProofModuleResponseSchema(OpenAPISchema):
