@@ -16,6 +16,7 @@ One row per fix we carry on this line, added in the same pull request as the fix
 | `fix/carry-unlanded-nb-fixes-to-1.8.0` | — | carried | — | Remove dead `V10CredentialExchange` import |
 | `fix/carry-unlanded-nb-fixes-to-1.8.0` | — | carried | — | Verify OOB connection reuse liveness even when an attachment is present (not previously tracked on any NB-PATCHES.md checklist; found during an audit of all NB branches against upstream, 16 Dec) |
 | `fix/carry-unlanded-nb-fixes-to-1.8.0` | — | NB only (lint/test) | — | ruff lint fixes and the two test corrections above; no behavior change beyond the `revoke()` fix noted above |
+| `fix/connectionless-pres-single-use-nb-1.8.0` | (to open) | carried | — | Present-proof v2.0: `receive_pres` refuses a presentation when the exchange is already `presentation-received` or `done`. In a connectionless (OOB) request the record is found by thread ID alone, so anyone holding the invitation could replace a presentation that was already received and verified. A refused presentation saves nothing and sends no webhook. Upstream `main` (16 Dec) still has the bug |
 
 Status values: **carried** (our fix, also proposed upstream), **open upstream** (upstream PR open, not released), **dropped, upstream has it** (in the upstream release named), **NB only** (not for upstream).
 
